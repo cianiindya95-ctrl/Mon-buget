@@ -53,6 +53,27 @@ nav button.actif { color: #0F6B62; font-weight: 800; }
 #importer { height: auto; padding: 12px; font-size: 16px; }
 #message-sauvegarde { margin: 0; color: #5C3D00; }
 nav button { font-size: 14px; }
+.case { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+.case input { width: 22px; height: 22px; accent-color: #0F6B62; }
+.secondaire, .petit { border: 1px solid #9FB3B8; background: #fff; color: #17252A; cursor: pointer; }
+.secondaire { min-height: 48px; border-radius: 24px; font-size: 16px; font-weight: 600; width: 100%; }
+.petit { border-radius: 16px; padding: 8px 12px; font-size: 14px; }
+.operation { flex-wrap: wrap; }
+.actions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.total { margin: 0; font-weight: 700; }
+.total.depasse { color: #8A5A00; }
+#message-categorie { color: #5C3D00; }
+#formulaire-categorie { margin-top: 12px; gap: 10px; }
+.legende { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.pastille { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.revenus, .colonne div.revenus { background: #0F6B62; }
+.depenses, .colonne div.depenses { background: #D99A2B; }
+.colonne { gap: 2px; }
+.colonne div { width: 42%; }
+#liste-mois { display: flex; flex-direction: column; gap: 10px; }
+details { background: #fff; border-radius: 16px; padding: 4px 16px; }
+summary { padding: 14px 0; font-weight: 700; cursor: pointer; }
+nav button { font-size: 13px; }
 </style>
 </head>
 <body>
@@ -74,17 +95,13 @@ nav button { font-size: 14px; }
         <ul id="categories"></ul>
       </div>
       <div class="carte">
-        <h2>Mes dépenses sur 6 mois</h2>
-        <div id="evolution"></div>
-      </div>
-      <div class="carte">
         <h2>Mes opérations du mois</h2>
         <ul id="operations"></ul>
       </div>
     </section>
 
     <section id="ajouter" hidden>
-      <h1>Ajouter</h1>
+      <h1 id="titre-ajouter">Ajouter</h1>
       <div class="carte">
         <label class="champ">Lire un ticket (photo)
           <input id="photo" type="file" accept="image/*">
@@ -109,26 +126,55 @@ nav button { font-size: 14px; }
         <label class="champ">Note (facultatif)
           <input id="note" maxlength="60" autocomplete="off">
         </label>
+        <label class="case"><input type="checkbox" id="repeter"> Répéter chaque mois</label>
         <p id="message" role="status"></p>
-        <button type="submit" class="principal">Enregistrer</button>
+        <button type="submit" class="principal" id="valider">Enregistrer</button>
+        <button type="button" class="secondaire" id="annuler" hidden>Annuler la modification</button>
       </form>
+    </section>
+
+    <section id="recap" hidden>
+      <h1>Récapitulatif</h1>
+      <div class="carte">
+        <h2>Évolution sur 6 mois</h2>
+        <p class="legende"><span class="pastille revenus"></span>Revenus <span class="pastille depenses"></span>Dépenses</p>
+        <div id="evolution"></div>
+      </div>
+      <div id="liste-mois"></div>
+      <div class="carte">
+        <h2>Mes répétitions</h2>
+        <ul id="repetitions"></ul>
+      </div>
     </section>
 
     <section id="plafonds" hidden>
       <h1>Mes plafonds</h1>
       <p>Le maximum que tu souhaites dépenser par mois. Laisse vide si tu n'en veux pas.</p>
       <form id="formulaire-plafonds">
+        <p id="total-plafonds" class="total" role="status"></p>
+        <button type="button" class="secondaire" id="proposer">Proposer des plafonds</button>
         <div id="champs-plafonds"></div>
         <p id="message-plafonds" role="status"></p>
         <button type="submit" class="principal">Enregistrer mes plafonds</button>
       </form>
+      <div class="carte">
+        <h2>Mes catégories</h2>
+        <ul id="liste-categories"></ul>
+        <form id="formulaire-categorie">
+          <label class="champ">Nouvelle catégorie
+            <input id="nouvelle-categorie" maxlength="30" autocomplete="off">
+          </label>
+          <button type="submit" class="secondaire">Ajouter la catégorie</button>
+        </form>
+        <p id="message-categorie" role="status"></p>
+      </div>
     </section>
 
     <section id="sauvegarde" hidden>
       <h1>Sauvegarde</h1>
       <div class="carte">
         <h2>Sauvegarder mes données</h2>
-        <p>Crée un fichier avec tes opérations et tes plafonds. Il est lisible par tous : garde-le pour toi.</p>
+        <p>Crée un fichier avec tes opérations, tes plafonds, tes catégories et tes répétitions. Il est lisible par tous : garde-le pour toi.</p>
         <button type="button" class="principal" id="exporter">Télécharger ma sauvegarde</button>
       </div>
       <div class="carte">
@@ -144,6 +190,7 @@ nav button { font-size: 14px; }
   <nav>
     <button type="button" data-ecran="accueil" class="actif">Accueil</button>
     <button type="button" data-ecran="ajouter">Ajouter</button>
+    <button type="button" data-ecran="recap">Récap</button>
     <button type="button" data-ecran="plafonds">Plafonds</button>
     <button type="button" data-ecran="sauvegarde">Sauvegarde</button>
   </nav>
@@ -151,7 +198,10 @@ nav button { font-size: 14px; }
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
   <script>
 // Tes données restent dans le navigateur de cet appareil (IndexedDB).
-const CATEGORIES = ['Logement', 'Courses', 'Transport', 'Abonnements', 'Loisirs', 'Imprévus', 'Autres'];
+const CATEGORIES_DE_BASE = ['Logement', 'Courses', 'Transport', 'Abonnements', 'Loisirs', 'Imprévus', 'Autres'];
+let CATEGORIES = [...CATEGORIES_DE_BASE];
+let enModification = null;
+const moisOuverts = new Set();
 const $ = (id) => document.getElementById(id);
 let base;
 
@@ -172,6 +222,45 @@ function aujourdhui() {
   const d = new Date();
   const deux = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+}
+
+function lireListe(cle) {
+  try { const v = JSON.parse(localStorage.getItem(cle)); return Array.isArray(v) ? v : null; } catch (e) { return null; }
+}
+const garder = (cle, valeur) => localStorage.setItem(cle, JSON.stringify(valeur));
+const lireRegles = () => lireListe('mon-budget-repetitions') || [];
+const net = (o) => o.centimes - (o.rembourse || 0);
+const total = (liste) => liste.reduce((somme, o) => somme + net(o), 0);
+const dateFr = (date) => date.split('-').reverse().join('/');
+const nomDuMois = (mois, format = 'long') => new Date(mois + '-15').toLocaleDateString('fr-FR', format === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' });
+const enTexte = (centimes) => String(centimes / 100).replace('.', ',');
+
+function moisSuivant(mois) {
+  const [a, m] = mois.split('-').map(Number);
+  return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`;
+}
+
+// Crée les opérations répétées qui manquent jusqu'au mois en cours.
+// Une opération supprimée n'est pas recréée.
+let generation = null;
+function genererRepetitions() {
+  generation = generation || (async () => {
+    const courant = aujourdhui().slice(0, 7);
+    const regles = lireRegles();
+    const nouvelles = [];
+    for (const r of regles) {
+      while (r.dernier < courant) {
+        r.dernier = moisSuivant(r.dernier);
+        const [a, m] = r.dernier.split('-').map(Number);
+        const jour = Math.min(r.jour, new Date(a, m, 0).getDate());
+        nouvelles.push({ type: r.type, centimes: r.centimes, categorie: r.categorie, note: r.note, serie: r.serie, date: `${r.dernier}-${String(jour).padStart(2, '0')}` });
+      }
+    }
+    if (!nouvelles.length) return;
+    await action('readwrite', (s) => nouvelles.map((o) => s.add(o))[0]);
+    garder('mon-budget-repetitions', regles);
+  })().finally(() => { generation = null; });
+  return generation;
 }
 
 function ouvrirBase() {
@@ -204,15 +293,85 @@ function ligne(texte, valeur) {
   return li;
 }
 
+function bouton(texte, faire) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'petit';
+  b.textContent = texte;
+  b.onclick = faire;
+  return b;
+}
+
+function ligneOperation(o) {
+  const nom = o.type === 'revenu' ? 'Revenu' : o.categorie;
+  const infos = [dateFr(o.date), nom, o.note, lireRegles().some((r) => r.serie === o.serie) ? 'chaque mois' : '', o.rembourse ? `remboursé ${euros(o.rembourse)}` : ''];
+  const li = ligne(infos.filter(Boolean).join(' · '), (o.type === 'revenu' ? '+ ' : '− ') + euros(net(o)));
+  const actions = document.createElement('div');
+  li.className = 'operation';
+  actions.className = 'actions';
+  actions.append(bouton('Modifier', () => modifier(o)));
+  if (o.type === 'depense') actions.append(bouton('Remboursée', () => rembourser(o)));
+  actions.append(bouton('Supprimer', () => supprimer(o)));
+  li.append(actions);
+  return li;
+}
+
+async function supprimer(o) {
+  const repete = lireRegles().some((r) => r.serie === o.serie);
+  if (!confirm(repete ? 'Supprimer cette opération ? La répétition continuera les mois suivants (tu peux l’arrêter dans Récap).' : 'Supprimer cette opération ?')) return;
+  await action('readwrite', (s) => s.delete(o.id));
+  afficher();
+}
+
+async function rembourser(o) {
+  const reponse = prompt('Combien t’a-t-on remboursé, en euros ? (0 pour annuler un remboursement)', enTexte(o.rembourse || o.centimes));
+  if (reponse === null) return;
+  const centimes = lireMontant(reponse);
+  if (centimes === null || centimes > o.centimes) {
+    alert(`Écris un montant entre 0 et ${enTexte(o.centimes)}.`);
+    return;
+  }
+  await action('readwrite', (s) => s.put({ ...o, rembourse: centimes }));
+  afficher();
+}
+
+function finModification() {
+  if (!enModification) return;
+  enModification = null;
+  $('montant').value = '';
+  $('note').value = '';
+  $('date').value = aujourdhui();
+  $('repeter').checked = false;
+  $('titre-ajouter').textContent = 'Ajouter';
+  $('valider').textContent = 'Enregistrer';
+  $('annuler').hidden = true;
+}
+
+function modifier(o) {
+  montrer('ajouter');
+  enModification = o;
+  document.querySelector(`input[name="type"][value="${o.type}"]`).checked = true;
+  $('bloc-categorie').hidden = o.type === 'revenu';
+  if (o.categorie) $('categorie').value = o.categorie;
+  $('montant').value = enTexte(o.centimes);
+  $('date').value = o.date;
+  $('note').value = o.note;
+  $('repeter').checked = lireRegles().some((r) => r.serie === o.serie);
+  $('titre-ajouter').textContent = 'Modifier';
+  $('valider').textContent = 'Enregistrer la modification';
+  $('annuler').hidden = false;
+  scrollTo(0, 0);
+}
+
 async function afficher() {
   const mois = aujourdhui().slice(0, 7);
   const toutes = await action('readonly', (s) => s.getAll());
-  const duMois = toutes.filter((o) => o.date.startsWith(mois)).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  const total = (liste) => liste.reduce((somme, o) => somme + o.centimes, 0);
+  toutes.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const duMois = toutes.filter((o) => o.date.startsWith(mois));
   const revenus = total(duMois.filter((o) => o.type === 'revenu'));
   const depenses = duMois.filter((o) => o.type === 'depense');
 
-  $('titre-mois').textContent = 'Mon budget · ' + new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  $('titre-mois').textContent = 'Mon budget · ' + nomDuMois(mois);
   $('reste').textContent = euros(revenus - total(depenses));
   $('detail').textContent = `Revenus ${euros(revenus)} · Dépenses ${euros(total(depenses))}`;
 
@@ -232,24 +391,44 @@ async function afficher() {
   }));
   afficherConseils(revenus, total(depenses), parCategorie);
   afficherEvolution(toutes);
+  afficherMois(toutes);
+  afficherRepetitions();
+  await actualiserTotal();
+  $('operations').replaceChildren(...(duMois.length ? duMois.map(ligneOperation) : [ligne('Rien pour le moment.', '')]));
+}
 
-  const lignes = duMois.map((o) => {
-    const nom = o.type === 'revenu' ? 'Revenu' : o.categorie;
-    const jour = o.date.split('-').reverse().join('/');
-    const li = ligne([jour, nom, o.note].filter(Boolean).join(' · '), (o.type === 'revenu' ? '+ ' : '− ') + euros(o.centimes));
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'supprimer';
-    bouton.textContent = 'Supprimer';
-    bouton.onclick = async () => {
-      if (!confirm('Supprimer cette opération ?')) return;
-      await action('readwrite', (s) => s.delete(o.id));
+function afficherMois(toutes) {
+  const cles = [...new Set(toutes.map((o) => o.date.slice(0, 7)))].sort().reverse();
+  $('liste-mois').replaceChildren(...cles.map((cle) => {
+    const liste = toutes.filter((o) => o.date.startsWith(cle));
+    const revenus = total(liste.filter((o) => o.type === 'revenu'));
+    const depenses = liste.filter((o) => o.type === 'depense');
+    const bloc = document.createElement('details');
+    const titre = document.createElement('summary');
+    const resume = document.createElement('ul');
+    const operations = document.createElement('ul');
+    titre.textContent = `${nomDuMois(cle)} · solde ${euros(revenus - total(depenses))}`;
+    resume.append(ligne('Revenus', euros(revenus)), ligne('Dépenses', euros(total(depenses))));
+    [...new Set(depenses.map((o) => o.categorie))].forEach((c) => resume.append(ligne('↳ ' + c, euros(total(depenses.filter((o) => o.categorie === c))))));
+    operations.append(...liste.map(ligneOperation));
+    bloc.open = moisOuverts.has(cle);
+    bloc.ontoggle = () => (bloc.open ? moisOuverts.add(cle) : moisOuverts.delete(cle));
+    bloc.append(titre, resume, operations);
+    return bloc;
+  }));
+}
+
+function afficherRepetitions() {
+  const lignes = lireRegles().map((r) => {
+    const li = ligne(`${r.type === 'revenu' ? 'Revenu' : r.categorie}${r.note ? ' · ' + r.note : ''} · le ${r.jour} du mois`, euros(r.centimes));
+    li.append(bouton('Arrêter', () => {
+      if (!confirm('Arrêter cette répétition ? Les opérations déjà créées restent.')) return;
+      garder('mon-budget-repetitions', lireRegles().filter((x) => x.serie !== r.serie));
       afficher();
-    };
-    li.append(bouton);
+    }));
     return li;
   });
-  $('operations').replaceChildren(...(lignes.length ? lignes : [ligne('Rien pour le moment.', '')]));
+  $('repetitions').replaceChildren(...(lignes.length ? lignes : [ligne('Aucune répétition.', '')]));
 }
 
 function afficherConseils(revenus, depense, parCategorie) {
@@ -260,6 +439,8 @@ function afficherConseils(revenus, depense, parCategorie) {
     conseils.push(`Ce mois-ci, les dépenses dépassent les revenus de ${euros(depense - revenus)}. Un pas à la fois.` + (plusGrosse ? ` Tu peux commencer par regarder « ${plusGrosse.nom} ».` : ''));
   }
   const suivies = parCategorie.filter((c) => c.plafond);
+  const totalPlafonds = suivies.reduce((s, c) => s + c.plafond, 0);
+  if (revenus > 0 && totalPlafonds > revenus) conseils.push(`Tes plafonds dépassent ton revenu de ${euros(totalPlafonds - revenus)}. Tu peux les ajuster dans Plafonds.`);
   suivies.filter((c) => c.somme > c.plafond).forEach((c) => conseils.push(`${c.nom} dépasse le plafond de ${euros(c.somme - c.plafond)}. Veux-tu freiner un peu ou ajuster le plafond ?`));
   // Le logement est une dépense fixe : atteindre son plafond est normal.
   suivies.filter((c) => c.nom !== 'Logement' && c.somme >= c.plafond * 0.9 && c.somme <= c.plafond).forEach((c) => conseils.push(`${c.nom} approche du plafond : il reste ${euros(c.plafond - c.somme)}.`));
@@ -278,40 +459,105 @@ function afficherEvolution(toutes) {
   const mois = [5, 4, 3, 2, 1, 0].map((recul) => {
     const d = new Date(maintenant.getFullYear(), maintenant.getMonth() - recul, 1);
     const cle = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const somme = toutes.filter((o) => o.type === 'depense' && o.date.startsWith(cle)).reduce((s, o) => s + o.centimes, 0);
-    return { nom: d.toLocaleDateString('fr-FR', { month: 'short' }), somme };
+    const somme = (type) => total(toutes.filter((o) => o.type === type && o.date.startsWith(cle)));
+    return { nom: nomDuMois(cle, 'court'), revenus: somme('revenu'), depenses: somme('depense') };
   });
-  const maximum = Math.max(1, ...mois.map((m) => m.somme));
+  const maximum = Math.max(1, ...mois.flatMap((m) => [m.revenus, m.depenses]));
   $('evolution').replaceChildren(...mois.map((m) => {
     const bloc = document.createElement('div');
-    const valeur = document.createElement('div');
     const colonne = document.createElement('div');
-    const plein = document.createElement('div');
     const nom = document.createElement('div');
     bloc.className = 'mois';
     colonne.className = 'colonne';
-    valeur.textContent = Math.round(m.somme / 100) + ' €';
-    plein.style.height = (m.somme / maximum) * 100 + '%';
+    colonne.setAttribute('role', 'img');
+    colonne.setAttribute('aria-label', `${m.nom} : revenus ${euros(m.revenus)}, dépenses ${euros(m.depenses)}`);
+    colonne.title = colonne.getAttribute('aria-label');
+    for (const cle of ['revenus', 'depenses']) {
+      const barre = document.createElement('div');
+      barre.className = cle;
+      barre.style.height = (m[cle] / maximum) * 100 + '%';
+      colonne.append(barre);
+    }
     nom.textContent = m.nom;
-    colonne.append(plein);
-    bloc.append(valeur, colonne, nom);
+    bloc.append(colonne, nom);
     return bloc;
   }));
 }
 
-function enregistrerPlafonds(evenement) {
+async function revenuDuMois() {
+  const toutes = await action('readonly', (s) => s.getAll());
+  const mois = aujourdhui().slice(0, 7);
+  return total(toutes.filter((o) => o.type === 'revenu' && o.date.startsWith(mois)));
+}
+
+const champsPlafonds = () => [...document.querySelectorAll('#champs-plafonds input')];
+const totalSaisi = () => champsPlafonds().reduce((s, champ) => s + (lireMontant(champ.value) || 0), 0);
+
+async function actualiserTotal() {
+  const revenu = await revenuDuMois();
+  const somme = totalSaisi();
+  const zone = $('total-plafonds');
+  zone.classList.toggle('depasse', somme > revenu);
+  if (!revenu) zone.textContent = 'Ajoute d’abord ton revenu du mois pour répartir tes plafonds.';
+  else if (somme > revenu) zone.textContent = `Total ${euros(somme)} : ${euros(somme - revenu)} de plus que ton revenu (${euros(revenu)}).`;
+  else zone.textContent = `Total ${euros(somme)} sur ${euros(revenu)} · reste à répartir ${euros(revenu - somme)}.`;
+}
+
+// Proposition simple : on garde environ 10 % de marge, puis on répartit.
+// Le logement et les abonnements déjà saisis sont repris tels quels.
+async function proposer() {
+  const toutes = await action('readonly', (s) => s.getAll());
+  const mois = aujourdhui().slice(0, 7);
+  const duMois = toutes.filter((o) => o.date.startsWith(mois));
+  const revenu = total(duMois.filter((o) => o.type === 'revenu'));
+  const message = $('message-plafonds');
+  if (!revenu) {
+    message.textContent = 'Ajoute d’abord ton revenu du mois.';
+    return;
+  }
+  const poids = { Logement: 35, Courses: 18, Transport: 10, Abonnements: 4, Loisirs: 10, 'Imprévus': 8, Autres: 5 };
+  const fixes = {};
+  for (const nom of ['Logement', 'Abonnements']) {
+    const depense = total(duMois.filter((o) => o.type === 'depense' && o.categorie === nom));
+    if (CATEGORIES.includes(nom) && depense > 0) fixes[nom] = depense;
+  }
+  const sommeFixes = Object.values(fixes).reduce((s, v) => s + v, 0);
+  if (sommeFixes > revenu) {
+    message.textContent = 'Tes dépenses fixes dépassent ton revenu : je ne peux pas proposer de répartition. Vérifie tes saisies.';
+    return;
+  }
+  const marge = Math.round(revenu * 0.9);
+  const aRepartir = marge > sommeFixes ? marge - sommeFixes : revenu - sommeFixes;
+  const autres = CATEGORIES.filter((nom) => !(nom in fixes));
+  const sommePoids = autres.reduce((s, nom) => s + (poids[nom] || 5), 0);
+  for (const champ of champsPlafonds()) {
+    const nom = champ.name;
+    const valeur = nom in fixes ? fixes[nom] : Math.floor((aRepartir * (poids[nom] || 5)) / sommePoids / 100) * 100;
+    champ.value = valeur ? enTexte(valeur) : '';
+  }
+  message.textContent = 'Voici une proposition indicative. Ajuste-la, puis enregistre.';
+  await actualiserTotal();
+}
+
+async function enregistrerPlafonds(evenement) {
   evenement.preventDefault();
   const plafonds = {};
-  for (const champ of document.querySelectorAll('#champs-plafonds input')) {
+  for (const champ of champsPlafonds()) {
     if (!champ.value.trim()) continue;
     const centimes = lireMontant(champ.value);
     if (centimes === null) {
       $('message-plafonds').textContent = `Vérifie le montant de « ${champ.name} ».`;
       return;
     }
-    plafonds[champ.name] = centimes;
+    if (centimes) plafonds[champ.name] = centimes;
   }
-  localStorage.setItem('mon-budget-plafonds', JSON.stringify(plafonds));
+  const somme = Object.values(plafonds).reduce((s, v) => s + v, 0);
+  const revenu = await revenuDuMois();
+  if (somme > revenu) {
+    $('message-plafonds').textContent = revenu ? `Pas encore enregistré : baisse le total de ${euros(somme - revenu)}.` : 'Pas encore enregistré : ajoute d’abord ton revenu du mois.';
+    return;
+  }
+  garder('mon-budget-plafonds', plafonds);
   $('message-plafonds').textContent = 'C’est enregistré.';
   afficher();
 }
@@ -324,10 +570,81 @@ function creerChampsPlafonds() {
     label.className = 'champ';
     champ.name = nom;
     champ.inputMode = 'decimal';
-    champ.value = plafonds[nom] ? String(plafonds[nom] / 100).replace('.', ',') : '';
+    champ.value = plafonds[nom] ? enTexte(plafonds[nom]) : '';
+    champ.oninput = actualiserTotal;
     label.append(nom + ' (€)', champ);
     return label;
   }));
+}
+
+function creerCategories() {
+  const choisie = $('categorie').value;
+  $('categorie').replaceChildren(...CATEGORIES.map((c) => new Option(c)));
+  if (CATEGORIES.includes(choisie)) $('categorie').value = choisie;
+  $('liste-categories').replaceChildren(...CATEGORIES.map((nom) => {
+    const li = ligne(nom, '');
+    li.append(bouton('Renommer', () => renommer(nom)), bouton('Retirer', () => retirer(nom)));
+    return li;
+  }));
+  creerChampsPlafonds();
+}
+
+function nomValide(nom) {
+  if (!nom || nom.length > 30) return 'Écris un nom de 1 à 30 caractères.';
+  if (CATEGORIES.some((c) => c.toLowerCase() === nom.toLowerCase())) return 'Cette catégorie existe déjà.';
+  return '';
+}
+
+async function ajouterCategorie(evenement) {
+  evenement.preventDefault();
+  const nom = $('nouvelle-categorie').value.trim();
+  const erreur = nomValide(nom);
+  if (!erreur) {
+    CATEGORIES.push(nom);
+    garder('mon-budget-categories', CATEGORIES);
+    $('nouvelle-categorie').value = '';
+    creerCategories();
+    await afficher();
+  }
+  $('message-categorie').textContent = erreur || 'Catégorie ajoutée.';
+}
+
+async function renommer(ancien) {
+  const nom = (prompt('Nouveau nom de la catégorie', ancien) || '').trim();
+  if (!nom || nom === ancien) return;
+  const erreur = nom.toLowerCase() === ancien.toLowerCase() ? '' : nomValide(nom);
+  if (erreur || nom.length > 30) {
+    $('message-categorie').textContent = erreur || 'Écris un nom de 1 à 30 caractères.';
+    return;
+  }
+  const toutes = await action('readonly', (s) => s.getAll());
+  const aChanger = toutes.filter((o) => o.categorie === ancien);
+  if (aChanger.length) await action('readwrite', (s) => aChanger.map((o) => s.put({ ...o, categorie: nom }))[0]);
+  CATEGORIES = CATEGORIES.map((c) => (c === ancien ? nom : c));
+  garder('mon-budget-categories', CATEGORIES);
+  garder('mon-budget-repetitions', lireRegles().map((r) => (r.categorie === ancien ? { ...r, categorie: nom } : r)));
+  const plafonds = lirePlafonds();
+  if (plafonds[ancien]) { plafonds[nom] = plafonds[ancien]; delete plafonds[ancien]; }
+  garder('mon-budget-plafonds', plafonds);
+  creerCategories();
+  await afficher();
+  $('message-categorie').textContent = 'Catégorie renommée.';
+}
+
+async function retirer(nom) {
+  const toutes = await action('readonly', (s) => s.getAll());
+  if (toutes.some((o) => o.categorie === nom) || lireRegles().some((r) => r.categorie === nom) || CATEGORIES.length === 1) {
+    $('message-categorie').textContent = 'Cette catégorie est utilisée : tu peux la renommer.';
+    return;
+  }
+  if (!confirm(`Retirer la catégorie « ${nom} » ?`)) return;
+  CATEGORIES = CATEGORIES.filter((c) => c !== nom);
+  garder('mon-budget-categories', CATEGORIES);
+  const plafonds = lirePlafonds();
+  delete plafonds[nom];
+  garder('mon-budget-plafonds', plafonds);
+  creerCategories();
+  await afficher();
 }
 
 // Cherche le total, la date et le magasin. Ce qui n'est pas trouvé reste vide.
@@ -356,7 +673,8 @@ function analyserTicket(texte) {
     ['Loisirs', /cin[eé]ma|restaurant|brasserie|librairie/i],
   ];
   const trouve = indices.find(([, motif]) => motif.test(texte));
-  return { montant, date, magasin, categorie: trouve ? trouve[0] : 'Autres' };
+  const voulue = trouve ? trouve[0] : 'Autres';
+  return { montant, date, magasin, categorie: CATEGORIES.includes(voulue) ? voulue : CATEGORIES[CATEGORIES.length - 1] };
 }
 
 async function lirePhoto() {
@@ -367,6 +685,7 @@ async function lirePhoto() {
     etat.textContent = 'L’outil de lecture n’est pas chargé. Vérifie ta connexion internet, puis recharge la page.';
     return;
   }
+  finModification();
   $('photo').disabled = true;
   $('apercu').src = URL.createObjectURL(fichier);
   $('apercu').hidden = false;
@@ -402,7 +721,7 @@ async function lirePhoto() {
 
 async function exporter() {
   const operations = await action('readonly', (s) => s.getAll());
-  const contenu = JSON.stringify({ application: 'mon-budget', version: 1, operations, plafonds: lirePlafonds() }, null, 2);
+  const contenu = JSON.stringify({ application: 'mon-budget', version: 2, operations, plafonds: lirePlafonds(), categories: CATEGORIES, repetitions: lireRegles() }, null, 2);
   const lien = document.createElement('a');
   lien.href = URL.createObjectURL(new Blob([contenu], { type: 'application/json' }));
   lien.download = `sauvegarde-mon-budget-${aujourdhui()}.json`;
@@ -415,13 +734,21 @@ async function exporter() {
 function lireSauvegarde(texte) {
   const donnees = JSON.parse(texte);
   const montantValide = (n) => Number.isInteger(n) && n > 0;
-  const operationValide = (o) => o && ['depense', 'revenu'].includes(o.type) && montantValide(o.centimes)
-    && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && (o.type === 'revenu' || CATEGORIES.includes(o.categorie));
-  if (donnees.application !== 'mon-budget' || !Array.isArray(donnees.operations) || !donnees.operations.every(operationValide)) throw new Error('fichier invalide');
+  const categories = donnees.categories === undefined ? [...CATEGORIES_DE_BASE] : donnees.categories;
+  const categoriesValides = Array.isArray(categories) && categories.length && new Set(categories).size === categories.length
+    && categories.every((c) => typeof c === 'string' && c.trim() && c.length <= 30);
+  const valide = (o) => o && ['depense', 'revenu'].includes(o.type) && montantValide(o.centimes)
+    && (o.type === 'revenu' || categories.includes(o.categorie));
+  const operationValide = (o) => valide(o) && /^\d{4}-\d{2}-\d{2}$/.test(o.date)
+    && (o.rembourse === undefined || (Number.isInteger(o.rembourse) && o.rembourse >= 0 && o.rembourse <= o.centimes));
+  const regleValide = (r) => valide(r) && typeof r.serie === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.dernier) && r.dernier >= '2000' && Number.isInteger(r.jour) && r.jour >= 1 && r.jour <= 31;
+  const repetitions = donnees.repetitions || [];
+  if (donnees.application !== 'mon-budget' || !categoriesValides || !Array.isArray(donnees.operations) || !donnees.operations.every(operationValide)
+    || !Array.isArray(repetitions) || !repetitions.every(regleValide)) throw new Error('fichier invalide');
   const plafonds = {};
-  CATEGORIES.forEach((c) => { if (montantValide(donnees.plafonds?.[c])) plafonds[c] = donnees.plafonds[c]; });
-  const operations = donnees.operations.map(({ type, centimes, categorie, date, note }) => ({ type, centimes, categorie, date, note: String(note || '') }));
-  return { operations, plafonds };
+  categories.forEach((c) => { if (montantValide(donnees.plafonds?.[c])) plafonds[c] = donnees.plafonds[c]; });
+  const operations = donnees.operations.map(({ type, centimes, categorie, date, note, rembourse, serie }) => ({ type, centimes, categorie, date, note: String(note || ''), rembourse, serie }));
+  return { operations, plafonds, categories, repetitions };
 }
 
 async function importer() {
@@ -429,15 +756,19 @@ async function importer() {
   if (!fichier) return;
   const message = $('message-sauvegarde');
   try {
-    const { operations, plafonds } = lireSauvegarde(await fichier.text());
+    const { operations, plafonds, categories, repetitions } = lireSauvegarde(await fichier.text());
     if (!confirm(`Remplacer les données actuelles par cette sauvegarde (${operations.length} opération(s)) ?`)) return;
     await action('readwrite', (s) => {
       const demande = s.clear();
       operations.forEach((o) => s.add(o));
       return demande;
     });
-    localStorage.setItem('mon-budget-plafonds', JSON.stringify(plafonds));
-    creerChampsPlafonds();
+    garder('mon-budget-plafonds', plafonds);
+    CATEGORIES = categories;
+    garder('mon-budget-categories', categories);
+    garder('mon-budget-repetitions', repetitions);
+    creerCategories();
+    await genererRepetitions();
     await afficher();
     message.textContent = 'Tes données sont restaurées.';
   } catch (e) {
@@ -448,54 +779,87 @@ async function importer() {
 }
 
 function montrer(ecran) {
-  $('sauvegarde').hidden = ecran !== 'sauvegarde';
-  $('message-sauvegarde').textContent = '';
-  $('plafonds').hidden = ecran !== 'plafonds';
-  $('message-plafonds').textContent = '';
-  $('accueil').hidden = ecran !== 'accueil';
-  $('ajouter').hidden = ecran !== 'ajouter';
-  $('message').textContent = '';
+  finModification();
+  for (const id of ['accueil', 'ajouter', 'recap', 'plafonds', 'sauvegarde']) $(id).hidden = ecran !== id;
+  for (const id of ['message', 'message-plafonds', 'message-categorie', 'message-sauvegarde']) $(id).textContent = '';
+  // Les champs non enregistrés sont remis à leur dernière valeur gardée.
+  if (ecran === 'plafonds' && base) { creerChampsPlafonds(); actualiserTotal(); }
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('actif', b.dataset.ecran === ecran));
+}
+
+// Ajoute, met à jour ou arrête la répétition liée à une opération.
+async function reglerRepetition(operation, repeter) {
+  let regles = lireRegles();
+  const existante = regles.find((r) => r.serie === operation.serie);
+  const { type, centimes, categorie, note, date, serie } = operation;
+  const valeurs = { type, centimes, categorie, note, serie, jour: Number(date.slice(8)) };
+  if (!repeter) regles = regles.filter((r) => r.serie !== serie);
+  else if (existante) Object.assign(existante, valeurs);
+  else {
+    // Reprend après le dernier mois déjà créé, pour éviter les doublons.
+    const toutes = await action('readonly', (s) => s.getAll());
+    const dernier = toutes.filter((o) => o.serie === serie).map((o) => o.date.slice(0, 7)).concat(date.slice(0, 7)).sort().pop();
+    regles.push({ ...valeurs, dernier });
+  }
+  garder('mon-budget-repetitions', regles);
 }
 
 async function enregistrer(evenement) {
   evenement.preventDefault();
-  const saisie = $('montant').value.replace(/\s/g, '').replace(',', '.');
-  const centimes = Math.round(Number(saisie) * 100);
-  if (!/^\d+(\.\d{1,2})?$/.test(saisie) || centimes <= 0) {
+  const centimes = lireMontant($('montant').value);
+  if (!centimes) {
     $('message').textContent = 'Écris un montant comme 24,50.';
     return;
   }
   const type = document.querySelector('input[name="type"]:checked').value;
-  await action('readwrite', (s) => s.add({
+  const ancienne = enModification;
+  const repeter = $('repeter').checked;
+  const operation = {
+    ...ancienne,
     type,
     centimes,
     categorie: type === 'depense' ? $('categorie').value : null,
     date: $('date').value,
     note: $('note').value.trim(),
-  }));
+  };
+  if (operation.rembourse) operation.rembourse = type === 'depense' ? Math.min(operation.rembourse, centimes) : 0;
+  if (repeter && !operation.serie) operation.serie = String(Date.now()) + Math.random().toString(36).slice(2, 7);
+  await action('readwrite', (s) => (ancienne ? s.put(operation) : s.add(operation)));
+  if (operation.serie) await reglerRepetition(operation, repeter);
+  await genererRepetitions();
+  finModification();
   $('montant').value = '';
   $('note').value = '';
+  $('repeter').checked = false;
   $('apercu').hidden = true;
+  $('date').value = aujourdhui();
   await afficher();
-  $('message').textContent = 'C’est enregistré.';
+  $('message').textContent = ancienne ? 'La modification est enregistrée.' : 'C’est enregistré.';
 }
 
 async function demarrer() {
-  $('categorie').append(...CATEGORIES.map((c) => new Option(c)));
+  CATEGORIES = lireListe('mon-budget-categories') || [...CATEGORIES_DE_BASE];
   $('date').value = aujourdhui();
   document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => montrer(b.dataset.ecran)));
   $('aller-ajouter').onclick = () => montrer('ajouter');
+  $('annuler').onclick = () => montrer('accueil');
   document.querySelectorAll('input[name="type"]').forEach((r) => (r.onchange = () => ($('bloc-categorie').hidden = r.value === 'revenu')));
   $('formulaire').onsubmit = enregistrer;
   $('photo').onchange = lirePhoto;
   $('exporter').onclick = exporter;
   $('importer').onchange = importer;
   $('formulaire-plafonds').onsubmit = enregistrerPlafonds;
-  creerChampsPlafonds();
+  $('formulaire-categorie').onsubmit = ajouterCategorie;
+  $('proposer').onclick = proposer;
+  creerCategories();
   try {
     base = await ouvrirBase();
+    await genererRepetitions();
     await afficher();
+    // Si l'application reste ouverte, elle se met à jour quand on y revient.
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible') { await genererRepetitions(); await afficher(); }
+    });
   } catch (e) {
     montrer('accueil');
     $('detail').textContent = 'Impossible d’ouvrir tes données. Évite la navigation privée.';
