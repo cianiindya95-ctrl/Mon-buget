@@ -74,16 +74,44 @@ nav button { font-size: 14px; }
 details { background: #fff; border-radius: 16px; padding: 4px 16px; }
 summary { padding: 14px 0; font-weight: 700; cursor: pointer; }
 nav button { font-size: 13px; }
+.solde.decouvert { background: #7A4B00; }
+#bloc-decouvert { display: flex; flex-direction: column; gap: 16px; }
+.doux { margin: 0; background: #FFF1D6; color: #5C3D00; border-radius: 16px; padding: 16px; line-height: 1.45; }
+.jauge { display: flex; gap: 3px; height: 16px; border-radius: 8px; overflow: hidden; }
+#jauge-couvert { background: #0F6B62; }
+#jauge-trop { min-width: 10px; background: repeating-linear-gradient(45deg, #D99A2B 0 4px, #7A4B00 4px 8px); }
+.durees { border: 0; margin: 0; display: flex; gap: 8px; }
+.durees legend { float: left; width: 100%; font-weight: 700; margin-bottom: 8px; }
+.durees label { flex: 1; }
+.durees input { position: absolute; opacity: 0; }
+.durees span { display: block; min-height: 60px; padding: 10px 4px; text-align: center; white-space: pre-line; border: 1px solid #9FB3B8; border-radius: 14px; font-size: 14px; cursor: pointer; }
+.durees input:checked + span { border: 2px solid #0F6B62; background: #DDF0ED; font-weight: 800; }
+.durees input:focus-visible + span { outline: 3px solid #17252A; }
+#champs-economies { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 </style>
 </head>
 <body>
   <main>
     <section id="accueil">
       <h1 id="titre-mois">Mon budget</h1>
-      <div class="solde">
-        <div>Reste à vivre</div>
+      <div class="solde" id="carte-solde">
+        <div id="titre-solde">Reste à vivre</div>
         <div id="reste" class="grand">0 €</div>
         <div id="detail"></div>
+      </div>
+      <div id="bloc-decouvert" hidden>
+        <p class="doux">Ça arrive. Tes dépenses sont bien enregistrées. Voyons comment remonter, un pas à la fois.</p>
+        <div class="carte">
+          <h2>Ta jauge du mois</h2>
+          <div class="jauge" aria-hidden="true"><div id="jauge-couvert"></div><div id="jauge-trop"></div></div>
+          <ul id="jauge-detail"></ul>
+        </div>
+        <button type="button" class="principal" id="voir-plan">Voir mon plan pour remonter</button>
+      </div>
+      <div class="carte" id="bloc-plan" hidden>
+        <h2>Mon plan pour remonter</h2>
+        <ul id="resume-plan"></ul>
+        <button type="button" class="secondaire" id="arreter-plan">Arrêter ce plan</button>
       </div>
       <button type="button" class="principal" id="aller-ajouter">+ Ajouter une opération</button>
       <div class="conseils" id="bloc-conseils" hidden>
@@ -98,6 +126,30 @@ nav button { font-size: 13px; }
         <h2>Mes opérations du mois</h2>
         <ul id="operations"></ul>
       </div>
+    </section>
+
+    <section id="plan" hidden>
+      <h1 id="titre-plan">Remonter</h1>
+      <form id="formulaire-plan">
+        <fieldset class="carte durees">
+          <legend>En combien de temps ?</legend>
+          <label><input type="radio" name="duree" value="1"><span></span></label>
+          <label><input type="radio" name="duree" value="2" checked><span></span></label>
+          <label><input type="radio" name="duree" value="3"><span></span></label>
+        </fieldset>
+        <div class="carte">
+          <h2 id="titre-economies">Où trouver l'argent ?</h2>
+          <div id="champs-economies"></div>
+          <p id="total-economies" class="total" role="status"></p>
+          <p>Ce sont des idées : tu peux les modifier.</p>
+        </div>
+        <div class="carte">
+          <label class="case"><input type="checkbox" id="reporter" checked> Reporter le découvert le mois suivant</label>
+          <p id="effet-report"></p>
+        </div>
+        <button type="submit" class="principal">Adopter ce plan</button>
+        <button type="button" class="secondaire" id="plus-tard">Plus tard</button>
+      </form>
     </section>
 
     <section id="ajouter" hidden>
@@ -234,6 +286,31 @@ const total = (liste) => liste.reduce((somme, o) => somme + net(o), 0);
 const dateFr = (date) => date.split('-').reverse().join('/');
 const nomDuMois = (mois, format = 'long') => new Date(mois + '-15').toLocaleDateString('fr-FR', format === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' });
 const enTexte = (centimes) => String(centimes / 100).replace('.', ',');
+
+const lireReports = () => lireListe('mon-budget-reports') || [];
+function lirePlan() {
+  try { return JSON.parse(localStorage.getItem('mon-budget-plan')) || null; } catch (e) { return null; }
+}
+const ajouterMois = (mois, n) => Array.from({ length: n }).reduce((m) => moisSuivant(m), mois);
+
+// Solde de chaque mois, avec le découvert reporté quand tu l'as choisi.
+// Il est recalculé à chaque fois : une correction se répercute toute seule.
+function soldes(toutes) {
+  const courant = aujourdhui().slice(0, 7);
+  const cles = toutes.map((o) => o.date.slice(0, 7)).sort();
+  const reports = lireReports();
+  const fin = [courant, ...cles].sort().pop();
+  const resultat = {};
+  let report = 0;
+  for (let mois = [courant, ...cles].sort()[0]; mois <= fin; mois = moisSuivant(mois)) {
+    const liste = toutes.filter((o) => o.date.startsWith(mois));
+    const revenus = total(liste.filter((o) => o.type === 'revenu'));
+    const depenses = total(liste.filter((o) => o.type === 'depense'));
+    resultat[mois] = { report, revenus, depenses, solde: revenus - depenses - report };
+    report = reports.includes(mois) && resultat[mois].solde < 0 ? -resultat[mois].solde : 0;
+  }
+  return resultat;
+}
 
 function moisSuivant(mois) {
   const [a, m] = mois.split('-').map(Number);
@@ -372,8 +449,7 @@ async function afficher() {
   const depenses = duMois.filter((o) => o.type === 'depense');
 
   $('titre-mois').textContent = 'Mon budget · ' + nomDuMois(mois);
-  $('reste').textContent = euros(revenus - total(depenses));
-  $('detail').textContent = `Revenus ${euros(revenus)} · Dépenses ${euros(total(depenses))}`;
+  afficherSolde(soldes(toutes)[mois], mois);
 
   const plafonds = lirePlafonds();
   const parCategorie = CATEGORIES.map((nom) => ({ nom, somme: total(depenses.filter((o) => o.categorie === nom)), plafond: plafonds[nom] }));
@@ -398,6 +474,7 @@ async function afficher() {
 }
 
 function afficherMois(toutes) {
+  const comptes = soldes(toutes);
   const cles = [...new Set(toutes.map((o) => o.date.slice(0, 7)))].sort().reverse();
   $('liste-mois').replaceChildren(...cles.map((cle) => {
     const liste = toutes.filter((o) => o.date.startsWith(cle));
@@ -407,8 +484,9 @@ function afficherMois(toutes) {
     const titre = document.createElement('summary');
     const resume = document.createElement('ul');
     const operations = document.createElement('ul');
-    titre.textContent = `${nomDuMois(cle)} · solde ${euros(revenus - total(depenses))}`;
+    titre.textContent = `${nomDuMois(cle)} · solde ${euros(comptes[cle].solde)}`;
     resume.append(ligne('Revenus', euros(revenus)), ligne('Dépenses', euros(total(depenses))));
+    if (comptes[cle].report) resume.append(ligne('Découvert reporté du mois d’avant', euros(comptes[cle].report)));
     [...new Set(depenses.map((o) => o.categorie))].forEach((c) => resume.append(ligne('↳ ' + c, euros(total(depenses.filter((o) => o.categorie === c))))));
     operations.append(...liste.map(ligneOperation));
     bloc.open = moisOuverts.has(cle);
@@ -433,11 +511,7 @@ function afficherRepetitions() {
 
 function afficherConseils(revenus, depense, parCategorie) {
   const conseils = [];
-  const plusGrosse = parCategorie.filter((c) => c.nom !== 'Logement' && c.somme > 0).sort((a, b) => b.somme - a.somme)[0];
   if (depense > 0 && revenus === 0) conseils.push('Ajoute ton revenu du mois pour connaître ton reste à vivre.');
-  if (revenus > 0 && depense > revenus) {
-    conseils.push(`Ce mois-ci, les dépenses dépassent les revenus de ${euros(depense - revenus)}. Un pas à la fois.` + (plusGrosse ? ` Tu peux commencer par regarder « ${plusGrosse.nom} ».` : ''));
-  }
   const suivies = parCategorie.filter((c) => c.plafond);
   const totalPlafonds = suivies.reduce((s, c) => s + c.plafond, 0);
   if (revenus > 0 && totalPlafonds > revenus) conseils.push(`Tes plafonds dépassent ton revenu de ${euros(totalPlafonds - revenus)}. Tu peux les ajuster dans Plafonds.`);
@@ -482,6 +556,128 @@ function afficherEvolution(toutes) {
     bloc.append(colonne, nom);
     return bloc;
   }));
+}
+
+function afficherSolde(compte, mois) {
+  // Sans revenu saisi, on n'annonce pas de découvert : le salaire manque peut-être.
+  const decouvert = compte.revenus > 0 && compte.solde < 0;
+  $('carte-solde').classList.toggle('decouvert', decouvert);
+  $('titre-solde').textContent = decouvert ? 'À découvert de' : 'Reste à vivre';
+  $('reste').textContent = euros(decouvert ? -compte.solde : compte.solde);
+  $('detail').textContent = `Revenus ${euros(compte.revenus)} · Dépenses ${euros(compte.depenses)}` + (compte.report ? ` · Reporté ${euros(compte.report)}` : '');
+  $('bloc-decouvert').hidden = !decouvert;
+  if (decouvert) {
+    $('jauge-couvert').style.flex = compte.revenus;
+    $('jauge-trop').style.flex = -compte.solde;
+    $('jauge-detail').replaceChildren(ligne('Couvert par ton revenu', euros(compte.revenus)), ligne('En trop (zone rayée)', euros(-compte.solde)));
+  }
+  const plan = lirePlan();
+  const actif = plan && mois >= plan.depart && mois <= ajouterMois(plan.depart, plan.duree);
+  $('bloc-plan').hidden = !actif;
+  if (actif) {
+    $('resume-plan').replaceChildren(
+      ligne(`Remonter de ${euros(plan.montant)} en ${plan.duree} mois`, `${euros(Math.ceil(plan.montant / plan.duree))} / mois`),
+      ...Object.entries(plan.economies).map(([nom, c]) => ligne(`${nom} : dépenser moins`, euros(c))),
+    );
+  }
+}
+
+let deficit = 0;
+const dureeChoisie = () => Number(document.querySelector('input[name="duree"]:checked').value);
+const parMois = (duree) => Math.ceil(deficit / duree / 100) * 100;
+
+// Idées d'économies : les loisirs d'abord, puis les plus grosses catégories.
+// Le logement et les imprévus ne sont pas touchés.
+function proposerEconomies(depenses, besoin) {
+  const candidates = CATEGORIES.filter((c) => c !== 'Logement' && c !== 'Imprévus')
+    .map((nom) => ({ nom, somme: total(depenses.filter((o) => o.categorie === nom)), economie: 0 }))
+    .filter((c) => c.somme > 0)
+    .sort((a, b) => (b.nom === 'Loisirs') - (a.nom === 'Loisirs') || b.somme - a.somme);
+  let reste = besoin;
+  for (const part of [0.1, 0.3]) {
+    for (const c of candidates) {
+      const plus = Math.max(0, Math.min(reste, Math.floor((c.somme * part) / 100) * 100 - c.economie));
+      c.economie += plus;
+      reste -= plus;
+    }
+  }
+  return candidates.filter((c) => c.economie > 0);
+}
+
+async function preparerEconomies() {
+  const toutes = await action('readonly', (s) => s.getAll());
+  const mois = aujourdhui().slice(0, 7);
+  const besoin = parMois(dureeChoisie());
+  const idees = proposerEconomies(toutes.filter((o) => o.type === 'depense' && o.date.startsWith(mois)), besoin);
+  $('titre-economies').textContent = `Où trouver ${euros(besoin)} par mois ?`;
+  $('champs-economies').replaceChildren(...idees.map((c) => {
+    const label = document.createElement('label');
+    const champ = document.createElement('input');
+    label.className = 'champ';
+    champ.name = c.nom;
+    champ.inputMode = 'decimal';
+    champ.value = enTexte(c.economie);
+    champ.oninput = totalEconomies;
+    label.append(`${c.nom} : dépenser en moins (€)`, champ);
+    return label;
+  }));
+  totalEconomies();
+}
+
+function totalEconomies() {
+  const somme = [...document.querySelectorAll('#champs-economies input')].reduce((s, c) => s + (lireMontant(c.value) || 0), 0);
+  const manque = parMois(dureeChoisie()) - somme;
+  $('total-economies').textContent = manque > 0 ? `Total ${euros(somme)} · il reste ${euros(manque)} à trouver.` : `Total ${euros(somme)} : objectif atteint.`;
+}
+
+function effetReport() {
+  const suivant = nomDuMois(moisSuivant(aujourdhui().slice(0, 7)));
+  $('effet-report').textContent = $('reporter').checked ? `${suivant} commencera à − ${euros(deficit)}.` : `${suivant} repartira à zéro. Le découvert restera visible dans Récap.`;
+}
+
+async function ouvrirPlan() {
+  const toutes = await action('readonly', (s) => s.getAll());
+  deficit = -soldes(toutes)[aujourdhui().slice(0, 7)].solde;
+  if (deficit <= 0) return;
+  montrer('plan');
+  $('titre-plan').textContent = `Remonter de ${euros(deficit)}`;
+  document.querySelectorAll('input[name="duree"]').forEach((r) => {
+    const n = Number(r.value);
+    r.nextElementSibling.textContent = `${n} mois\n${euros(parMois(n))} / mois`;
+  });
+  effetReport();
+  await preparerEconomies();
+  scrollTo(0, 0);
+}
+
+async function adopterPlan(evenement) {
+  evenement.preventDefault();
+  const economies = {};
+  for (const champ of document.querySelectorAll('#champs-economies input')) {
+    const centimes = champ.value.trim() ? lireMontant(champ.value) : 0;
+    if (centimes === null) {
+      $('total-economies').textContent = `Vérifie le montant de « ${champ.name} ».`;
+      return;
+    }
+    if (centimes) economies[champ.name] = centimes;
+  }
+  const depart = aujourdhui().slice(0, 7);
+  const duree = dureeChoisie();
+  const reports = lireReports().filter((m) => m < depart);
+  if ($('reporter').checked) for (let i = 0; i < duree; i++) reports.push(ajouterMois(depart, i));
+  garder('mon-budget-reports', reports);
+  garder('mon-budget-plan', { depart, duree, montant: deficit, economies });
+  montrer('accueil');
+  await afficher();
+  scrollTo(0, 0);
+}
+
+async function arreterPlan() {
+  if (!confirm('Arrêter ce plan ? Le découvert de ce mois ne sera plus reporté.')) return;
+  const courant = aujourdhui().slice(0, 7);
+  garder('mon-budget-reports', lireReports().filter((m) => m < courant));
+  localStorage.removeItem('mon-budget-plan');
+  await afficher();
 }
 
 async function revenuDuMois() {
@@ -626,6 +822,8 @@ async function renommer(ancien) {
   const plafonds = lirePlafonds();
   if (plafonds[ancien]) { plafonds[nom] = plafonds[ancien]; delete plafonds[ancien]; }
   garder('mon-budget-plafonds', plafonds);
+  const plan = lirePlan();
+  if (plan?.economies[ancien]) { plan.economies[nom] = plan.economies[ancien]; delete plan.economies[ancien]; garder('mon-budget-plan', plan); }
   creerCategories();
   await afficher();
   $('message-categorie').textContent = 'Catégorie renommée.';
@@ -721,7 +919,7 @@ async function lirePhoto() {
 
 async function exporter() {
   const operations = await action('readonly', (s) => s.getAll());
-  const contenu = JSON.stringify({ application: 'mon-budget', version: 2, operations, plafonds: lirePlafonds(), categories: CATEGORIES, repetitions: lireRegles() }, null, 2);
+  const contenu = JSON.stringify({ application: 'mon-budget', version: 3, operations, plafonds: lirePlafonds(), categories: CATEGORIES, repetitions: lireRegles(), reports: lireReports(), plan: lirePlan() }, null, 2);
   const lien = document.createElement('a');
   lien.href = URL.createObjectURL(new Blob([contenu], { type: 'application/json' }));
   lien.download = `sauvegarde-mon-budget-${aujourdhui()}.json`;
@@ -748,7 +946,11 @@ function lireSauvegarde(texte) {
   const plafonds = {};
   categories.forEach((c) => { if (montantValide(donnees.plafonds?.[c])) plafonds[c] = donnees.plafonds[c]; });
   const operations = donnees.operations.map(({ type, centimes, categorie, date, note, rembourse, serie }) => ({ type, centimes, categorie, date, note: String(note || ''), rembourse, serie }));
-  return { operations, plafonds, categories, repetitions };
+  const moisValide = (m) => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+  const reports = Array.isArray(donnees.reports) ? donnees.reports.filter(moisValide) : [];
+  const p = donnees.plan;
+  const plan = p && moisValide(p.depart) && [1, 2, 3].includes(p.duree) && montantValide(p.montant) && p.economies && Object.values(p.economies).every(montantValide) ? p : null;
+  return { operations, plafonds, categories, repetitions, reports, plan };
 }
 
 async function importer() {
@@ -756,7 +958,7 @@ async function importer() {
   if (!fichier) return;
   const message = $('message-sauvegarde');
   try {
-    const { operations, plafonds, categories, repetitions } = lireSauvegarde(await fichier.text());
+    const { operations, plafonds, categories, repetitions, reports, plan } = lireSauvegarde(await fichier.text());
     if (!confirm(`Remplacer les données actuelles par cette sauvegarde (${operations.length} opération(s)) ?`)) return;
     await action('readwrite', (s) => {
       const demande = s.clear();
@@ -767,6 +969,8 @@ async function importer() {
     CATEGORIES = categories;
     garder('mon-budget-categories', categories);
     garder('mon-budget-repetitions', repetitions);
+    garder('mon-budget-reports', reports);
+    garder('mon-budget-plan', plan);
     creerCategories();
     await genererRepetitions();
     await afficher();
@@ -780,11 +984,11 @@ async function importer() {
 
 function montrer(ecran) {
   finModification();
-  for (const id of ['accueil', 'ajouter', 'recap', 'plafonds', 'sauvegarde']) $(id).hidden = ecran !== id;
+  for (const id of ['accueil', 'plan', 'ajouter', 'recap', 'plafonds', 'sauvegarde']) $(id).hidden = ecran !== id;
   for (const id of ['message', 'message-plafonds', 'message-categorie', 'message-sauvegarde']) $(id).textContent = '';
   // Les champs non enregistrés sont remis à leur dernière valeur gardée.
   if (ecran === 'plafonds' && base) { creerChampsPlafonds(); actualiserTotal(); }
-  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('actif', b.dataset.ecran === ecran));
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('actif', b.dataset.ecran === (ecran === 'plan' ? 'accueil' : ecran)));
 }
 
 // Ajoute, met à jour ou arrête la répétition liée à une opération.
@@ -851,6 +1055,12 @@ async function demarrer() {
   $('formulaire-plafonds').onsubmit = enregistrerPlafonds;
   $('formulaire-categorie').onsubmit = ajouterCategorie;
   $('proposer').onclick = proposer;
+  $('voir-plan').onclick = ouvrirPlan;
+  $('plus-tard').onclick = () => montrer('accueil');
+  $('arreter-plan').onclick = arreterPlan;
+  $('formulaire-plan').onsubmit = adopterPlan;
+  $('reporter').onchange = effetReport;
+  document.querySelectorAll('input[name="duree"]').forEach((r) => (r.onchange = preparerEconomies));
   creerCategories();
   try {
     base = await ouvrirBase();
